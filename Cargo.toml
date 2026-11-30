@@ -1,5 +1,5 @@
 [package]
-version = "18.0.0"
+version = "18.1.0"
 name = "orbital-shell-os"
 edition = "2021"
 license = "BUSL-1.1"

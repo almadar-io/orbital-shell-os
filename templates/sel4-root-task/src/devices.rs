@@ -197,9 +197,19 @@ impl Devices {
         IoAnswer::ServiceDeferred
     }
 
-    /// Block until a granted line fires; answer each waiting call on the lines that did, keep the rest pending.
-    pub fn wait_for_interrupts(&self) -> Vec<(CallSite, String, Value)> {
-        let (_, badge) = self.notification.wait();
+    /// Block until a granted line fires or the clock reaches `deadline_ms`; answer each waiting call on the lines that did,
+    /// keep the rest pending. With a deadline the notification is polled until it, since this image binds no timer line.
+    pub fn wait_for_interrupts(&self, deadline_ms: Option<u64>) -> Vec<(CallSite, String, Value)> {
+        let badge = match deadline_ms {
+            None => self.notification.wait().1,
+            Some(deadline) => loop {
+                let (_, badge) = self.notification.poll();
+                if badge != 0 || clock_millis() as u64 >= deadline {
+                    break badge;
+                }
+                core::hint::spin_loop();
+            },
+        };
         let mut fired = Vec::new();
         let mut pending = self.pending.borrow_mut();
         for line in self.lines.iter().filter(|l| badge as u64 & l.bit != 0) {

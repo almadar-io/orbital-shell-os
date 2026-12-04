@@ -1,6 +1,6 @@
-//! The root task of an Orbital OS image. seL4 hands it every capability at boot; it runs the orbital-core kernel on
-//! the embedded program and answers the kernel's asks: device operators against the program's `dev` grants (a mapped
-//! register window, a bound interrupt line), everything else through the kernel's blocking host. It decides nothing.
+//! The root task of an Orbital OS image. seL4 hands it every capability at boot; it serves the orbital-core kernel on the
+//! embedded program through the kernel's host port and answers the kernel's asks: device operators against the program's
+//! `dev` grants (a mapped register window, a bound interrupt line), rows from its in-memory store. It decides nothing.
 
 #![no_std]
 #![no_main]
@@ -8,15 +8,19 @@
 extern crate alloc;
 
 mod devices;
+mod port_loop;
 
-use alloc::string::ToString;
+use alloc::string::String;
 use alloc::sync::Arc;
-use orbital_core_base::effect_types::RuntimeEnvironment;
+use alloc::vec::Vec;
 use orbital_core_base::protocols::ProtocolSide;
 use orbital_core_base::schema::types::OrbitalSchema;
 use orbital_core_base::value::Value;
-use orbital_core_runtime::resumable::{drive_blocking, BlockingHost, IoAnswer, IoRequest};
-use orbital_core_runtime::{InMemoryEntityCache, KernelConfig, RuntimeKernel};
+use orbital_core_runtime::embed::host_port::{HostPort, Origin};
+use orbital_core_runtime::embed::EmbeddedServer;
+use orbital_core_runtime::resumable::{BlockingHost, CallSite, IoAnswer, IoRequest};
+use orbital_core_runtime::InMemoryEntityCache;
+use port_loop::{Board, RootLoop};
 use sel4_root_task::{root_task, Never};
 
 const PROGRAM: &str = include_str!("../program.orb");
@@ -25,6 +29,34 @@ const LANGUAGE: &str = include_str!("../language.json");
 /// The frame a host start mounts its traits on (`orb run` names none).
 const RUN_ENTITY: &str = "default";
 
+/// The machine: its devices, against the program's grants, and the rows it keeps in memory.
+struct Machine {
+    devices: devices::Devices,
+    grants: orbital_core_base::os_grants::OsGrants,
+    rows: Arc<InMemoryEntityCache>,
+}
+
+impl Board for Machine {
+    fn answer(&self, request: &IoRequest) -> IoAnswer {
+        match request {
+            IoRequest::Os { .. } => self.devices.answer(&self.grants, request),
+            other => BlockingHost { source: self.rows.as_ref(), service: None, substrate: None }.answer(other),
+        }
+    }
+
+    fn now_ms(&self) -> u64 {
+        devices::clock_millis() as u64
+    }
+
+    fn wait(&self, deadline_ms: Option<u64>) -> Vec<(CallSite, String, Value)> {
+        self.devices.wait_for_interrupts(deadline_ms)
+    }
+
+    fn refused(&self, origin: &Origin, message: &str) {
+        sel4::debug_println!("refused {origin:?}: {message}");
+    }
+}
+
 #[root_task(stack_size = 4 * 1024 * 1024, heap_size = 128 * 1024 * 1024)]
 fn main(bootinfo: &sel4::BootInfoPtr) -> sel4::Result<Never> {
     orbital_core_base::time_util::install_clock(devices::clock_millis);
@@ -32,38 +64,13 @@ fn main(bootinfo: &sel4::BootInfoPtr) -> sel4::Result<Never> {
     orbital_core_eval::language_loader::install_language_bundle(LANGUAGE).expect("the embedded language bundle installs");
 
     let schema: OrbitalSchema = serde_json::from_str(PROGRAM).expect("the embedded program is a resolved schema");
-    let cache = Arc::new(InMemoryEntityCache::new());
-    let config = KernelConfig {
-        environment: RuntimeEnvironment::Server,
-        runtime_rows_in_kernel: true,
-        ..KernelConfig::default()
-    };
-    let kernel = RuntimeKernel::new(RuntimeEnvironment::Server, cache.clone(), config);
-    kernel.register_schema(schema).expect("the program registers");
+    let server = EmbeddedServer::new(schema).expect("the program registers");
+    let grants = server.os_grants();
+    let machine = Machine { devices: devices::Devices::claim(bootinfo, &grants), grants, rows: Arc::new(InMemoryEntityCache::new()) };
+    let port = HostPort::new(server);
 
-    let devices = devices::Devices::claim(bootinfo, &kernel.os_grants());
-    let rows = BlockingHost { source: cache.as_ref(), service: None, substrate: None };
-    let answer = |request: &IoRequest| -> IoAnswer {
-        match request {
-            IoRequest::Os { .. } => devices.answer(&kernel.os_grants(), request),
-            other => rows.answer(other),
-        }
-    };
-
-    let seeds = kernel.boot_mounts(ProtocolSide::Start);
-    let started = kernel.start_dispatch_mount(&seeds, Some(RUN_ENTITY), Value::Null).expect("the boot mounts start");
-    drive_blocking(&kernel, started, &answer).expect("the boot mounts run");
-
+    let mut root = RootLoop::boot(&port, &machine, ProtocolSide::Start, Some(RUN_ENTITY));
     loop {
-        for (site, key, payload) in devices.wait_for_interrupts() {
-            let Some((event, payload)) = orbital_core_runtime::resumable::completion_event(&site, &key, Ok(payload)) else {
-                continue;
-            };
-            let entity = site.entity_id.to_string();
-            let started = kernel
-                .start_dispatch(&site.trait_name, Some(&entity), &event, payload, None, None)
-                .expect("an interrupt completion starts");
-            drive_blocking(&kernel, started, &answer).expect("an interrupt completion runs");
-        }
+        root.turn();
     }
 }

@@ -11,6 +11,7 @@ language = "^1"
 [dependencies]
 orbital-core-base = { git = "https://github.com/almadar-io/orbital-core", branch = "main" }
 orbital-core-eval = { git = "https://github.com/almadar-io/orbital-core", branch = "main" }
+orbital-core-runtime = { git = "https://github.com/almadar-io/orbital-core", branch = "main" }
 serde_json = "1.0"
 
 [dev-dependencies]

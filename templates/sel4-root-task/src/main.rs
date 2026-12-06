@@ -26,9 +26,6 @@ use sel4_root_task::{root_task, Never};
 const PROGRAM: &str = include_str!("../program.orb");
 const LANGUAGE: &str = include_str!("../language.json");
 
-/// The frame a host start mounts its traits on (`orb run` names none).
-const RUN_ENTITY: &str = "default";
-
 /// The machine: its devices, against the program's grants, and the rows it keeps in memory.
 struct Machine {
     devices: devices::Devices,
@@ -69,7 +66,7 @@ fn main(bootinfo: &sel4::BootInfoPtr) -> sel4::Result<Never> {
     let machine = Machine { devices: devices::Devices::claim(bootinfo, &grants), grants, rows: Arc::new(InMemoryEntityCache::new()) };
     let port = HostPort::new(server);
 
-    let mut root = RootLoop::boot(&port, &machine, ProtocolSide::Start, Some(RUN_ENTITY));
+    let mut root = RootLoop::boot(&port, &machine, ProtocolSide::Start, Some(orbital_core_runtime::process_result::RUNTIME_SINGLETON));
     loop {
         root.turn();
     }

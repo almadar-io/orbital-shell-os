@@ -12,3 +12,6 @@ pub mod root_task_loop;
 
 #[cfg(test)]
 mod root_task_loop_tests;
+
+#[cfg(test)]
+mod host_twin_tests;

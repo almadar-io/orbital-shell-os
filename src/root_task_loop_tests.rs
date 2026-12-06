@@ -12,15 +12,15 @@ use orbital_core_runtime::InMemoryEntityCache;
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 
-struct FakeBoard {
-    clock: Cell<u64>,
-    deadlines: RefCell<Vec<Option<u64>>>,
-    refusals: RefCell<Vec<String>>,
+pub(crate) struct FakeBoard {
+    pub(crate) clock: Cell<u64>,
+    pub(crate) deadlines: RefCell<Vec<Option<u64>>>,
+    pub(crate) refusals: RefCell<Vec<String>>,
     rows: InMemoryEntityCache,
 }
 
 impl FakeBoard {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         FakeBoard { clock: Cell::new(0), deadlines: RefCell::default(), refusals: RefCell::default(), rows: InMemoryEntityCache::new() }
     }
 }
@@ -92,4 +92,16 @@ fn control_a_root_task_whose_program_declares_no_tick_waits_with_no_deadline() {
     root.turn();
     assert_eq!(*board.deadlines.borrow(), [None]);
     assert_eq!(port.server().get_state("Counter", None), "idle");
+}
+
+#[test]
+fn a_root_task_booted_on_the_kernels_singleton_frame_fires_the_tick_like_one_booted_on_none() {
+    let port = HostPort::new(EmbeddedServer::new(program(true)).unwrap());
+    let board = FakeBoard::new();
+    let mut root = RootLoop::boot(&port, &board, ProtocolSide::Start, Some(orbital_core_runtime::process_result::RUNTIME_SINGLETON));
+    for _ in 0..4 {
+        root.turn();
+    }
+    assert!(board.refusals.borrow().is_empty(), "{:?}", board.refusals.borrow());
+    assert_eq!(port.server().get_state("Counter", None), "pulsed");
 }

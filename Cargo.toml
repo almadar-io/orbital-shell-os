@@ -2,7 +2,7 @@
 version = "18.1.0"
 name = "orbital-shell-os"
 edition = "2021"
-license = "BUSL-1.1"
+license = "FSL-1.1-ALv2"
 description = "Orbital OS host for the Orbital compiler - writes a program and its language into an seL4 root-task project"
 
 [package.metadata.orb]

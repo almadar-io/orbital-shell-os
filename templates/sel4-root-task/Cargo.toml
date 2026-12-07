@@ -2,7 +2,7 @@
 name = "orbital-os-root-task"
 version = "0.1.0"
 edition = "2021"
-license = "BUSL-1.1"
+license = "FSL-1.1-ALv2"
 description = "The seL4 root task of an Orbital OS image: the orbital-core kernel running one program, answering its asks"
 
 [workspace]

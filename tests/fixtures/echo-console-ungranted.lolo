@@ -20,7 +20,7 @@ orbital EchoConsoleUngrantedOrbital {
     }
   }
 
-  trait Console -> ConsoleSession [optimistic] {
+  trait Console -> ConsoleSession [program] {
     initial: idle
 
     state idle {

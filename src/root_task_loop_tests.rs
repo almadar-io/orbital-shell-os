@@ -56,10 +56,10 @@ fn program(ticks: bool) -> OrbitalSchema {
             "name": "Main",
             "entity": { "name": "Clock", "persistence": "runtime", "fields": [{ "name": "id", "type": "string" }] },
             "traits": [
-                { "name": "Ticker", "owner": "program", "linkedEntity": "Clock", "emits": [{ "event": "PULSE" }], "ticks": beat,
+                { "name": "Ticker", "linkedEntity": "Clock", "emits": [{ "event": "PULSE" }], "ticks": beat,
                   "stateMachine": { "states": [{ "name": "idle", "isInitial": true }], "events": [{ "key": "INIT", "name": "INIT" }],
                     "transitions": [{ "from": "idle", "to": "idle", "event": "INIT" }] } },
-                { "name": "Counter", "owner": "program", "linkedEntity": "Clock",
+                { "name": "Counter", "linkedEntity": "Clock",
                   "listens": [{ "event": "PULSE", "triggers": "PULSED", "source": { "kind": "trait", "trait": "Ticker" } }],
                   "stateMachine": { "states": [{ "name": "idle", "isInitial": true }, { "name": "pulsed" }], "events": [{ "key": "INIT", "name": "INIT" }],
                     "transitions": [{ "from": "idle", "to": "idle", "event": "INIT" }, { "from": "idle", "to": "pulsed", "event": "PULSED" }] } }

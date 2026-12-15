@@ -144,6 +144,7 @@ mod tests {
             module: OirModule::new("echo", "1.0.0"),
             resolved,
             lazy: Vec::new(),
+            islands: Vec::new(),
             served: None,
             source_path: None,
             write: Default::default(),

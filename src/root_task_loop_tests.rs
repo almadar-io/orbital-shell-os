@@ -72,12 +72,12 @@ fn program(ticks: bool) -> OrbitalSchema {
 
 #[test]
 fn a_root_task_on_the_port_fires_its_programs_tick_at_the_instant_the_kernel_names() {
-    let port = HostPort::new(EmbeddedServer::new(program(true)).unwrap());
+    let mut port = HostPort::new(EmbeddedServer::new(program(true)).unwrap());
     let board = FakeBoard::new();
-    let mut root = RootLoop::boot(&port, &board, ProtocolSide::Start, None);
+    let mut root = RootLoop::boot(&mut port, &board, ProtocolSide::Start, None);
     assert_eq!(port.server().get_state("Counter", None), "idle");
     for _ in 0..4 {
-        root.turn();
+        root.turn(&mut port);
     }
     assert!(board.refusals.borrow().is_empty(), "{:?}", board.refusals.borrow());
     assert_eq!(port.server().get_state("Counter", None), "pulsed", "the tick fired on a wake at the named instant");
@@ -86,21 +86,21 @@ fn a_root_task_on_the_port_fires_its_programs_tick_at_the_instant_the_kernel_nam
 
 #[test]
 fn control_a_root_task_whose_program_declares_no_tick_waits_with_no_deadline() {
-    let port = HostPort::new(EmbeddedServer::new(program(false)).unwrap());
+    let mut port = HostPort::new(EmbeddedServer::new(program(false)).unwrap());
     let board = FakeBoard::new();
-    let mut root = RootLoop::boot(&port, &board, ProtocolSide::Start, None);
-    root.turn();
+    let mut root = RootLoop::boot(&mut port, &board, ProtocolSide::Start, None);
+    root.turn(&mut port);
     assert_eq!(*board.deadlines.borrow(), [None]);
     assert_eq!(port.server().get_state("Counter", None), "idle");
 }
 
 #[test]
 fn a_root_task_booted_on_the_kernels_singleton_frame_fires_the_tick_like_one_booted_on_none() {
-    let port = HostPort::new(EmbeddedServer::new(program(true)).unwrap());
+    let mut port = HostPort::new(EmbeddedServer::new(program(true)).unwrap());
     let board = FakeBoard::new();
-    let mut root = RootLoop::boot(&port, &board, ProtocolSide::Start, Some(orbital_core_runtime::process_result::RUNTIME_SINGLETON));
+    let mut root = RootLoop::boot(&mut port, &board, ProtocolSide::Start, Some(orbital_core_runtime::process_result::RUNTIME_SINGLETON));
     for _ in 0..4 {
-        root.turn();
+        root.turn(&mut port);
     }
     assert!(board.refusals.borrow().is_empty(), "{:?}", board.refusals.borrow());
     assert_eq!(port.server().get_state("Counter", None), "pulsed");

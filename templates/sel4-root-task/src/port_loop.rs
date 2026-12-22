@@ -23,45 +23,49 @@ pub trait Board {
     fn refused(&self, origin: &Origin, message: &str);
 }
 
-/// The loop: the port and the instant the kernel last named.
+/// The loop: the board and the instant the kernel last named.
 pub struct RootLoop<'a, B: Board> {
-    port: &'a HostPort,
     board: &'a B,
     wake_at: Option<u64>,
 }
 
 impl<'a, B: Board> RootLoop<'a, B> {
     /// Post the start on `side` on the frame `entity_id` and settle what it asks.
-    pub fn boot(port: &'a HostPort, board: &'a B, side: ProtocolSide, entity_id: Option<&str>) -> Self {
-        let mut root = RootLoop { port, board, wake_at: None };
-        root.post(PortIn::Boot { side, entity_id: entity_id.map(String::from) });
+    pub fn boot(port: &mut HostPort, board: &'a B, side: ProtocolSide, entity_id: Option<&str>) -> Self {
+        let mut root = RootLoop { board, wake_at: None };
+        root.post(port, PortIn::Boot { side, entity_id: entity_id.map(String::from) });
         root
     }
 
     /// One wait: the interrupts that fired are posted as completions, else the named instant came and a wake is posted.
-    pub fn turn(&mut self) {
+    pub fn turn(&mut self, port: &mut HostPort) {
         let fired = self.board.wait(self.wake_at);
         if fired.is_empty() {
             if self.wake_at.is_some_and(|at| self.board.now_ms() >= at) {
-                self.post(PortIn::Wake);
+                self.post(port, PortIn::Wake);
             }
             return;
         }
         for (site, key, outcome) in fired {
-            self.post(PortIn::Completion { site, key, outcome: Ok(outcome) });
+            self.post(port, PortIn::Completion { site, key, outcome: Ok(outcome) });
         }
     }
 
-    fn post(&mut self, input: PortIn) {
-        self.port.post(input, self.board.now_ms());
-        while let Some(out) = self.port.take() {
+    fn post(&mut self, port: &mut HostPort, input: PortIn) {
+        port.post(input, self.board.now_ms());
+        while let Some(out) = port.take() {
             match out {
                 PortOut::Asks { flight, requests, .. } => {
                     let replies = requests.iter().map(|pending| IoReply { id: pending.id, answer: self.board.answer(&pending.request) }).collect();
-                    self.port.post(PortIn::Answer { flight, replies }, self.board.now_ms());
+                    port.post(PortIn::Answer { flight, replies }, self.board.now_ms());
                 }
                 PortOut::Reply { origin, result: Err(refusal), .. } => self.board.refused(&origin, &refusal.to_string()),
                 PortOut::Reply { .. } => {}
+                PortOut::Relayed { items } => {
+                    for item in items {
+                        port.server().kernel().live_release(item);
+                    }
+                }
                 PortOut::NextWake { in_ms } => self.wake_at = in_ms.map(|in_ms| self.board.now_ms() + in_ms),
             }
         }

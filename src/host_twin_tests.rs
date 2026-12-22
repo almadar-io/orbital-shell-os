@@ -46,7 +46,7 @@ fn lowered(dir: &PathBuf, twin: &Json) -> OrbitalSchema {
 
 /// `twin`'s boot and wake steps through the root loop: each played step's differences from its expect, by step index.
 fn play(twin: &Json, schema: OrbitalSchema) -> Vec<String> {
-    let port = HostPort::new(EmbeddedServer::new(schema).expect("the twin program registers"));
+    let mut port = HostPort::new(EmbeddedServer::new(schema).expect("the twin program registers"));
     let board = FakeBoard::new();
     board.clock.set(twin["clock"]["start"].as_u64().expect("the twin names its clock start"));
     let mut root = None;
@@ -55,12 +55,12 @@ fn play(twin: &Json, schema: OrbitalSchema) -> Vec<String> {
         let kind = step["do"].as_str().expect("a step names what it does");
         let mut actual = Map::new();
         match kind {
-            "boot" => root = Some(RootLoop::boot(&port, &board, ProtocolSide::Start, Some(RUNTIME_SINGLETON))),
+            "boot" => root = Some(RootLoop::boot(&mut port, &board, ProtocolSide::Start, Some(RUNTIME_SINGLETON))),
             "wake" => {
                 let at = step["at"].as_u64().expect("a wake names its instant");
                 board.clock.set(at);
                 let before = board.deadlines.borrow().len();
-                root.as_mut().expect("a boot comes before a wake").turn();
+                root.as_mut().expect("a boot comes before a wake").turn(&mut port);
                 let waited = board.deadlines.borrow()[before];
                 if waited != named {
                     differences.push(format!("{}/{index}/os wake waited for {waited:?}, the kernel had named {named:?}", twin["id"]));

@@ -64,10 +64,10 @@ fn main(bootinfo: &sel4::BootInfoPtr) -> sel4::Result<Never> {
     let server = EmbeddedServer::new(schema).expect("the program registers");
     let grants = server.os_grants();
     let machine = Machine { devices: devices::Devices::claim(bootinfo, &grants), grants, rows: Arc::new(InMemoryEntityCache::new()) };
-    let port = HostPort::new(server);
+    let mut port = HostPort::new(server);
 
-    let mut root = RootLoop::boot(&port, &machine, ProtocolSide::Start, Some(orbital_core_runtime::process_result::RUNTIME_SINGLETON));
+    let mut root = RootLoop::boot(&mut port, &machine, ProtocolSide::Start, Some(orbital_core_runtime::process_result::RUNTIME_SINGLETON));
     loop {
-        root.turn();
+        root.turn(&mut port);
     }
 }

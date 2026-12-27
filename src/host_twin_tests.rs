@@ -46,7 +46,7 @@ fn lowered(dir: &PathBuf, twin: &Json) -> OrbitalSchema {
 
 /// `twin`'s boot and wake steps through the root loop: each played step's differences from its expect, by step index.
 fn play(twin: &Json, schema: OrbitalSchema) -> Vec<String> {
-    let mut port = HostPort::new(EmbeddedServer::new(schema).expect("the twin program registers"));
+    let mut port = HostPort::new(EmbeddedServer::new(schema, orbital_core_runtime::config::HostScheduler::CallingThread).expect("the twin program registers"));
     let board = FakeBoard::new();
     board.clock.set(twin["clock"]["start"].as_u64().expect("the twin names its clock start"));
     let mut root = None;

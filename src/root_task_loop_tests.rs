@@ -72,7 +72,7 @@ fn program(ticks: bool) -> OrbitalSchema {
 
 #[test]
 fn a_root_task_on_the_port_fires_its_programs_tick_at_the_instant_the_kernel_names() {
-    let mut port = HostPort::new(EmbeddedServer::new(program(true)).unwrap());
+    let mut port = HostPort::new(EmbeddedServer::new(program(true), orbital_core_runtime::config::HostScheduler::CallingThread).unwrap());
     let board = FakeBoard::new();
     let mut root = RootLoop::boot(&mut port, &board, ProtocolSide::Start, None);
     assert_eq!(port.server().get_state("Counter", None), "idle");
@@ -86,7 +86,7 @@ fn a_root_task_on_the_port_fires_its_programs_tick_at_the_instant_the_kernel_nam
 
 #[test]
 fn control_a_root_task_whose_program_declares_no_tick_waits_with_no_deadline() {
-    let mut port = HostPort::new(EmbeddedServer::new(program(false)).unwrap());
+    let mut port = HostPort::new(EmbeddedServer::new(program(false), orbital_core_runtime::config::HostScheduler::CallingThread).unwrap());
     let board = FakeBoard::new();
     let mut root = RootLoop::boot(&mut port, &board, ProtocolSide::Start, None);
     root.turn(&mut port);
@@ -96,7 +96,7 @@ fn control_a_root_task_whose_program_declares_no_tick_waits_with_no_deadline() {
 
 #[test]
 fn a_root_task_booted_on_the_kernels_singleton_frame_fires_the_tick_like_one_booted_on_none() {
-    let mut port = HostPort::new(EmbeddedServer::new(program(true)).unwrap());
+    let mut port = HostPort::new(EmbeddedServer::new(program(true), orbital_core_runtime::config::HostScheduler::CallingThread).unwrap());
     let board = FakeBoard::new();
     let mut root = RootLoop::boot(&mut port, &board, ProtocolSide::Start, Some(orbital_core_runtime::process_result::RUNTIME_SINGLETON));
     for _ in 0..4 {

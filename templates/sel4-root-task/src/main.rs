@@ -61,7 +61,7 @@ fn main(bootinfo: &sel4::BootInfoPtr) -> sel4::Result<Never> {
     orbital_core_eval::language_loader::install_language_bundle(LANGUAGE).expect("the embedded language bundle installs");
 
     let schema: OrbitalSchema = serde_json::from_str(PROGRAM).expect("the embedded program is a resolved schema");
-    let server = EmbeddedServer::new(schema).expect("the program registers");
+    let server = EmbeddedServer::new(schema, orbital_core_runtime::config::HostScheduler::CallingThread).expect("the program registers");
     let grants = server.os_grants();
     let machine = Machine { devices: devices::Devices::claim(bootinfo, &grants), grants, rows: Arc::new(InMemoryEntityCache::new()) };
     let mut port = HostPort::new(server);

@@ -4,7 +4,7 @@
 
 **The Orbital OS shell: writes a program and its language into an seL4 root-task project that runs on the kernel.**
 
-[![CI](https://github.com/almadar-io/orbital-shell-os/actions/workflows/ci.yml/badge.svg)](https://github.com/almadar-io/orbital-shell-os/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![CI](https://github.com/almadar-io/orbital-shell-os/actions/workflows/ci.yml/badge.svg)](https://github.com/almadar-io/orbital-shell-os/actions/workflows/ci.yml) [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 </div>
 
@@ -66,4 +66,4 @@ Open gaps are tracked in [Almadar_Gaps.md](Almadar_Gaps.md). Work on `main`; nev
 
 ## License
 
-[MIT](LICENSE).
+[Apache 2.0](LICENSE).

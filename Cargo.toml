@@ -6,7 +6,7 @@ license = "Apache-2.0"
 description = "Orbital OS host for the Orbital compiler - writes a program and its language into an seL4 root-task project"
 
 [package.metadata.orb]
-language = "^1"
+language = ">=1.7"
 
 [dependencies]
 orbital-core-base = { git = "https://github.com/almadar-io/orbital-core", branch = "main" }
